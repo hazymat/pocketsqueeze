@@ -28,6 +28,9 @@ export function AlbumGrid({ albums, onOpen, onEnd, header, empty }: { albums: Al
     renderItem={({ item }) => <Press onPress={() => onOpen(item)} style={{ width: card_size }}><Cover track={item} size={card_size} radius={6} /><Text style={styles.cardTitle} numberOfLines={1}>{item.album}</Text><Text style={styles.cardSub} numberOfLines={1}>{item.artist}</Text></Press>} />
 }
 
+// Lyrion lists tracks without an album under a pretend album called "No Album"
+const isNoAlbum = (album: Album) => album.album === 'No Album' && !album.artwork_track_id
+
 // Which tab we're in, so pushed pages stay in that tab's own stack
 function useTab() { const segments = useSegments() as string[]; return (segments[1] || 'albums') as 'albums' | 'artists' | 'search' }
 function useOpen() {
@@ -44,7 +47,7 @@ export function PlayerButton() {
   const router = useRouter()
   return <Press label="Play on" onPress={() => router.push('/players')} style={headStyles.playerChip}><Icon name="hardware-chip-outline" size={15} color={offline ? colours.amber : colours.accent} /><Text style={headStyles.playerChipText} numberOfLines={1}>{player?.name || 'Players'}</Text></Press>
 }
-const listHeader = (title: string, search?: { label: string; onChange: (text: string) => void }) => <Stack.Screen options={{ title, headerRight: () => <PlayerButton /> }}>{search ? <Stack.SearchBar placeholder={search.label} onChangeText={event => search.onChange(event.nativeEvent.text)} onCancelButtonPress={() => search.onChange('')} hideWhenScrolling={false} /> : null}</Stack.Screen>
+const listHeader = (title: string, search?: { label: string; onChange: (text: string) => void }) => <Stack.Screen options={{ title, headerLeft: () => <PlayerButton /> }}>{search ? <Stack.SearchBar placeholder={search.label} onChangeText={event => search.onChange(event.nativeEvent.text)} onCancelButtonPress={() => search.onChange('')} hideWhenScrolling={false} /> : null}</Stack.Screen>
 
 export function Albums(_props: { base: string }) {
   const { lyrion, offline } = useStore()
@@ -62,7 +65,8 @@ export function Albums(_props: { base: string }) {
       if (!reset && total != null && start >= total) return
       const reply = await lyrion.albums(start, page_size, sort, search.trim() ? ['search:' + search.trim()] : [])
       if (this_request !== request_number.current) return
-      setTotal(reply.count || 0); setAlbums(reset ? reply.albums_loop || [] : albums.concat(reply.albums_loop || []))
+      const real_albums = (reply.albums_loop || []).filter(album => !isNoAlbum(album)), hidden = (reply.albums_loop || []).length - real_albums.length
+      setTotal(Math.max(0, (reply.count || 0) - hidden)); setAlbums(reset ? real_albums : albums.concat(real_albums))
     } catch {} finally { if (this_request === request_number.current) loading.current = false }
   }, [lyrion, sort, search, albums, total])
   useEffect(() => { const timer = setTimeout(() => load(true), search ? 300 : 0); return () => clearTimeout(timer) }, [lyrion, sort, search])
@@ -135,7 +139,7 @@ export function ArtistScreen() {
   const open = useOpen()
   const [albums, setAlbums] = useState<Album[]>([])
   const [loaded, setLoaded] = useState(false)
-  useEffect(() => { lyrion?.albums(0, 500, 'album', ['artist_id:' + params.id]).then(reply => { setAlbums(reply.albums_loop || []); setLoaded(true) }) }, [lyrion, params.id])
+  useEffect(() => { lyrion?.albums(0, 500, 'album', ['artist_id:' + params.id]).then(reply => { setAlbums((reply.albums_loop || []).filter(album => !isNoAlbum(album))); setLoaded(true) }) }, [lyrion, params.id])
   return <>
     <Stack.Screen options={{ title: params.artist || '', headerRight: () => <PlayerButton /> }} />
     <AlbumGrid albums={albums} onOpen={open.album} empty={loaded ? 'No albums.' : undefined} />
@@ -152,7 +156,7 @@ export function Search(_props: { base: string }) {
     const timer = setTimeout(async () => {
       const search_for = 'search:' + term.trim()
       const [artists, albums, tracks] = await Promise.all([lyrion.artists(0, 8, [search_for]), lyrion.albums(0, 12, 'album', [search_for]), lyrion.searchTracks(term.trim())])
-      setResults({ artists: artists.artists_loop || [], albums: albums.albums_loop || [], tracks: tracks.titles_loop || [] })
+      setResults({ artists: artists.artists_loop || [], albums: (albums.albums_loop || []).filter(album => !isNoAlbum(album)), tracks: tracks.titles_loop || [] })
     }, 300)
     return () => clearTimeout(timer)
   }, [lyrion, term])

@@ -57,7 +57,7 @@ export function More() {
   const { server_url, offline, forgetServer, players } = useStore()
   const version = Constants.expoConfig?.version || ''
   return <>
-    <Stack.Screen options={{ title: 'Settings', headerRight: () => <PlayerButton /> }} />
+    <Stack.Screen options={{ title: 'Settings', headerLeft: () => <PlayerButton /> }} />
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingTop: 8, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
       <Panel id="server" title="Server" status={offline ? 'Can’t reach it' : `${server_url.replace(/^https?:\/\//, '')} · ${players.length} players`}>
         {!!offline && <Text style={styles.problem}>{offline}</Text>}
