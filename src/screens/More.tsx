@@ -1,4 +1,5 @@
 // More: everything that isn't in the bottom bar. Favourites, Radio and Apps all browse Lyrion's own menus with one screen
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useEffect, useState } from 'react'
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
@@ -7,25 +8,33 @@ import { Album, FolderItem, formatTime, MenuItem, Playlist, Service, Track } fro
 import { useStore } from '../store'
 import { Busy, Cover, Empty, Icon, IconName, Press } from '../components/ui'
 import { AlbumGrid, PlayerButton, useOpen } from './Library'
+import { Area, areas, useBar, useHoldToDrag } from '../components/bar'
 
-const areas: { label: string; icon: IconName; path: string; params?: Record<string, string> }[] = [
-  { label: 'New music', icon: 'sparkles-outline', path: '/more/new' },
-  { label: 'Playlists', icon: 'list-outline', path: '/more/playlists' },
-  { label: 'Folders', icon: 'folder-outline', path: '/more/folder/[id]', params: { id: 'top', title: 'Folders' } },
-  { label: 'Favourites', icon: 'star-outline', path: '/more/browse/[cmd]', params: { cmd: 'favorites', title: 'Favourites' } },
-  { label: 'Radio', icon: 'radio-outline', path: '/more/services', params: { kind: 'radios', title: 'Radio' } },
-  { label: 'Apps', icon: 'apps-outline', path: '/more/services', params: { kind: 'apps', title: 'Apps' } },
-  { label: 'Settings', icon: 'settings-outline', path: '/more/settings' },
-]
-
+// More lists every area that isn't on the bar. Hold one and drag it onto the bar to swap it in
 export function More() {
   const router = useRouter()
+  const { bar_items, setBarItems } = useBar()
+  const { showPill } = useStore()
+  const [hint_seen, setHintSeen] = useState(true)
+  useEffect(() => { AsyncStorage.getItem('hint_bar_drag').then(seen => setHintSeen(seen === '1')) }, [])
+  const hideHint = () => { setHintSeen(true); AsyncStorage.setItem('hint_bar_drag', '1') }
   return <>
     <Stack.Screen options={{ title: 'More', headerLeft: () => <PlayerButton /> }} />
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingVertical: 8 }}>
-      {areas.map(area => <Row key={area.label} icon={area.icon} title={area.label} onPress={() => router.push({ pathname: area.path as any, params: area.params })} />)}
+      {!hint_seen && <View style={styles.hint}><Icon name="hand-left-outline" size={18} color={colours.accent} /><Text style={styles.hintText}>Hold an item and drag it onto the bar below to put it there.</Text><Press label="Hide this tip" onPress={hideHint}><Icon name="close" size={18} color={colours.fgQuiet} /></Press></View>}
+      {areas.filter(area => !bar_items.includes(area.id)).map(area => <DraggableRow key={area.id} area={area} onTap={() => router.push({ pathname: area.href as any, params: area.params })} onDrop={result => { if (!result) return; hideHint(); showPill(area.label + ' is on the bar', () => setBarItems(result.before)) }} />)}
     </ScrollView>
   </>
+}
+
+function DraggableRow({ area, onTap, onDrop }: { area: Area; onTap: () => void; onDrop: (result?: { before: string[]; after: string[]; id: string }) => void }) {
+  const { drag } = useBar()
+  const handlers = useHoldToDrag(area.id, onTap, undefined, onDrop)
+  return <View accessibilityRole="button" accessibilityLabel={area.label} onStartShouldSetResponder={handlers.onStartShouldSetResponder} onResponderGrant={handlers.onResponderGrant} onResponderMove={handlers.onResponderMove} onResponderRelease={handlers.onResponderRelease} onResponderTerminate={handlers.onResponderTerminate} onResponderTerminationRequest={handlers.onResponderTerminationRequest} style={[styles.row, drag?.id === area.id && { opacity: 0.35 }]}>
+    <View style={styles.rowIcon}><Icon name={area.icon} size={20} color={colours.accent} /></View>
+    <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>{area.label}</Text>
+    <Icon name="chevron-forward" size={18} color={colours.fgQuiet} />
+  </View>
 }
 
 function Row({ icon, title, subtitle, picture, onPress, onPlay, right }: { icon?: IconName; title: string; subtitle?: string; picture?: any; onPress?: () => any; onPlay?: () => any; right?: string }) {
@@ -135,6 +144,8 @@ const styles = StyleSheet.create({
   rowIcon: { width: 44, height: 44, borderRadius: 10, backgroundColor: colours.panelStrong, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { color: colours.fg, fontSize: 16, fontWeight: '500' }, rowSub: { color: colours.fgQuiet, fontSize: 13, marginTop: 1 },
   rowPlay: { width: 32, height: 32, borderRadius: 16, backgroundColor: colours.accent, alignItems: 'center', justifyContent: 'center' },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: colours.accentSoft, borderWidth: 1, borderColor: 'rgba(92,207,255,0.3)' },
+  hintText: { flex: 1, color: colours.fg, fontSize: 14 },
   actions: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 10 },
   playPill: { height: 36, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colours.accent, flexDirection: 'row', alignItems: 'center', gap: 6 }, playText: { color: colours.onAccent, fontWeight: '700', fontSize: 15 },
 })

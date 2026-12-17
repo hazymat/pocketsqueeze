@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { colours } from '../theme'
 import { StoreProvider, useStore } from '../store'
 import { PillBar } from '../components/chrome'
+import { BarProvider, DragGhost } from '../components/bar'
 
 const theme = Object.assign({}, DarkTheme, { colors: Object.assign({}, DarkTheme.colors, { background: colours.bg, primary: colours.accent }) })
 function Routes() {
@@ -22,9 +23,10 @@ function Routes() {
       </Stack.Protected>
     </Stack>
     <PillBar />
+    <DragGhost />
   </View>
 }
 
 export default function RootLayout() {
-  return <SafeAreaProvider><ThemeProvider value={theme}><StoreProvider><StatusBar style="light" /><Routes /></StoreProvider></ThemeProvider></SafeAreaProvider>
+  return <SafeAreaProvider><ThemeProvider value={theme}><StoreProvider><BarProvider><StatusBar style="light" /><Routes /></BarProvider></StoreProvider></ThemeProvider></SafeAreaProvider>
 }

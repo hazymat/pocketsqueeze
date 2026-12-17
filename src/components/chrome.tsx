@@ -1,32 +1,55 @@
 // Bottom bar, mini player, the Undo pill and the Play on sheet
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { useRouter } from 'expo-router'
+import { usePathname, useRouter } from 'expo-router'
+import { Area, areaById, useBar, useHoldToDrag } from './bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle } from 'react-native-svg'
 import { colours } from '../theme'
 import { useStore, usePosition } from '../store'
-import { Cover, Icon, IconName, Press, Slider } from './ui'
+import { Cover, Icon, Press, Slider } from './ui'
 
-const tabs: { name: string; icon: IconName; label: string }[] = [{ name: 'now', icon: 'reorder-three-outline', label: 'Now playing' }, { name: 'albums', icon: 'disc-outline', label: 'Albums' }, { name: 'artists', icon: 'person-outline', label: 'Artists' }, { name: 'search', icon: 'search-outline', label: 'Search' }, { name: 'more', icon: 'ellipsis-horizontal', label: 'More' }]
-
-// Solid dark bar, the current area in a blue-edged tile; the mini player sits on top except on Now playing
+// Solid dark bar: 4 areas of your choice + More. The current area sits in a blue-edged tile; the mini player is on top except on Now playing.
+// Hold a tile and drag it along to reorder; hold a More item and drop it on a tile to swap it in
 export function BottomBar({ state, navigateToTab }: { state: any; navigateToTab: (route_key: string) => void }) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
-  const current = state.routes[state.index]?.name
-  const pick = (name: string) => {
-    const route = state.routes.find((each_route: any) => each_route.name === name)
+  const pathname = usePathname()
+  const { bar_items, drag, slot_rects } = useBar()
+  const [tapped, setTapped] = useState<string>()
+  const current_tab = state.routes[state.index]?.name
+  // Which tile is lit: the area tapped last if we're still in it, otherwise whatever the address says
+  const prefix = (area: Area) => area.href.replace(/\/\[.*$/, '') + (area.params?.cmd ? '/' + area.params.cmd : '')
+  const inArea = (area: Area) => pathname === prefix(area) || pathname.startsWith(prefix(area) + '/') || (area.id === 'playlists' && pathname.startsWith('/more/playlist'))
+  const lit = bar_items.find(id => id === tapped && inArea(areaById(id)!)) || bar_items.find(id => inArea(areaById(id)!)) || (current_tab === 'more' || pathname.startsWith('/more') ? 'more' : current_tab)
+  const open = (id: string) => {
+    setTapped(id)
+    const area = areaById(id)
+    if (!area) { const more = state.routes.find((route: any) => route.name === 'more'); if (current_tab === 'more') router.navigate('/more' as any); else if (more) navigateToTab(more.key); return }
+    const tab_route = state.routes.find((route: any) => route.name === id)
     // Tapping the area you're in goes back to its first page
-    if (name === current && name !== 'now') router.navigate(('/' + name) as any)
-    else if (route) navigateToTab(route.key)
+    if (tab_route && id !== current_tab) navigateToTab(tab_route.key)
+    else router.navigate({ pathname: area.href as any, params: area.params })
   }
   return <View>
-    {current !== 'now' && <MiniPlayer onOpen={() => pick('now')} />}
+    {current_tab !== 'now' && <MiniPlayer onOpen={() => open('now')} />}
     <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom - 6, 8) }]}>
-      {tabs.map(each_tab => { const on = each_tab.name === current
-        return <Pressable key={each_tab.name} accessibilityRole="button" accessibilityLabel={each_tab.label} onPress={() => pick(each_tab.name)} style={[styles.tab, on && styles.tabOn]}><Icon name={each_tab.icon} size={23} color={on ? colours.accent : colours.fgQuiet} /><Text style={[styles.tabText, on && { color: colours.accent }]} numberOfLines={1}>{each_tab.label}</Text></Pressable> })}
+      {bar_items.map((id, slot) => <BarTile key={id + slot} id={id} slot={slot} on={lit === id} onTap={() => open(id)} over={drag?.over === slot} lifted={drag?.from_slot === slot} onMeasure={rect => { slot_rects.current[slot] = rect }} />)}
+      <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => open('more')} style={[styles.tab, lit === 'more' && styles.tabOn]}><Icon name="ellipsis-horizontal" size={23} color={lit === 'more' ? colours.accent : colours.fgQuiet} /><Text style={[styles.tabText, lit === 'more' && { color: colours.accent }]}>More</Text></Pressable>
     </View>
+  </View>
+}
+
+function BarTile({ id, slot, on, over, lifted, onTap, onMeasure }: { id: string; slot: number; on: boolean; over: boolean; lifted: boolean; onTap: () => void; onMeasure: (rect: { x: number; y: number; width: number; height: number }) => void }) {
+  const area = areaById(id)!
+  const { showPill } = useStore()
+  const { setBarItems } = useBar()
+  const tile = useRef<any>(null)
+  const handlers = useHoldToDrag(id, onTap, slot, result => { if (result) showPill('Moved ' + area.label, () => setBarItems(result.before)) })
+  return <View ref={tile} accessibilityRole="button" accessibilityLabel={area.label} onLayout={() => setTimeout(() => tile.current?.measureInWindow((x: number, y: number, width: number, height: number) => onMeasure({ x, y, width, height })), 50)}
+    onStartShouldSetResponder={handlers.onStartShouldSetResponder} onResponderGrant={handlers.onResponderGrant} onResponderMove={handlers.onResponderMove} onResponderRelease={handlers.onResponderRelease} onResponderTerminate={handlers.onResponderTerminate} onResponderTerminationRequest={handlers.onResponderTerminationRequest}
+    style={[styles.tab, on && styles.tabOn, over && styles.tabOver, lifted && { opacity: 0.3 }]}>
+    <Icon name={area.icon} size={23} color={on || over ? colours.accent : colours.fgQuiet} /><Text style={[styles.tabText, (on || over) && { color: colours.accent }]} numberOfLines={1}>{area.label}</Text>
   </View>
 }
 
@@ -90,6 +113,7 @@ const styles = StyleSheet.create({
   tabs: { backgroundColor: colours.bar, borderTopWidth: 1, borderTopColor: colours.barLine, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 7, paddingHorizontal: 6 },
   tab: { flex: 1, maxWidth: 76, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: 1.5, borderColor: 'transparent' },
   tabOn: { backgroundColor: 'rgba(92,207,255,0.1)', borderColor: colours.accent },
+  tabOver: { borderStyle: 'dashed', borderColor: colours.accent, backgroundColor: 'rgba(92,207,255,0.16)' },
   tabText: { color: colours.fgQuiet, fontSize: 10, fontWeight: '500' },
   mini: { marginHorizontal: 8, marginBottom: 8, height: 60, borderRadius: 12, backgroundColor: colours.mini, borderWidth: 1, borderColor: colours.line, flexDirection: 'row', alignItems: 'center', gap: 11, paddingLeft: 8, paddingRight: 10, overflow: 'hidden' },
   miniPlay: { width: 40, height: 40, borderRadius: 20, backgroundColor: colours.accent, alignItems: 'center', justifyContent: 'center' },
