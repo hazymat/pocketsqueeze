@@ -1,24 +1,46 @@
-// Mini player, the Undo pill and the Play on sheet
+// Bottom bar, mini player, the Undo pill and the Play on sheet
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle } from 'react-native-svg'
 import { colours } from '../theme'
-import { useStore } from '../store'
-import { Cover, Icon, Press, Slider } from './ui'
+import { useStore, usePosition } from '../store'
+import { Cover, Icon, IconName, Press, Slider } from './ui'
 
-// Lives in the native tab bar's accessory slot; tap opens Now playing
-export function MiniPlayer() {
-  const { status, player, send } = useStore()
+const tabs: { name: string; icon: IconName; label: string }[] = [{ name: 'now', icon: 'reorder-three-outline', label: 'Now playing' }, { name: 'albums', icon: 'disc-outline', label: 'Albums' }, { name: 'artists', icon: 'person-outline', label: 'Artists' }, { name: 'search', icon: 'search-outline', label: 'Search' }, { name: 'more', icon: 'ellipsis-horizontal', label: 'More' }]
+
+// Solid dark bar, the current area in a blue-edged tile; the mini player sits on top except on Now playing
+export function BottomBar({ state, navigateToTab }: { state: any; navigateToTab: (route_key: string) => void }) {
+  const insets = useSafeAreaInsets()
   const router = useRouter()
+  const current = state.routes[state.index]?.name
+  const pick = (name: string) => {
+    const route = state.routes.find((each_route: any) => each_route.name === name)
+    // Tapping the area you're in goes back to its first page
+    if (name === current && name !== 'now') router.navigate(('/' + name) as any)
+    else if (route) navigateToTab(route.key)
+  }
+  return <View>
+    {current !== 'now' && <MiniPlayer onOpen={() => pick('now')} />}
+    <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom - 6, 8) }]}>
+      {tabs.map(each_tab => { const on = each_tab.name === current
+        return <Pressable key={each_tab.name} accessibilityRole="button" accessibilityLabel={each_tab.label} onPress={() => pick(each_tab.name)} style={[styles.tab, on && styles.tabOn]}><Icon name={each_tab.icon} size={23} color={on ? colours.accent : colours.fgQuiet} /><Text style={[styles.tabText, on && { color: colours.accent }]} numberOfLines={1}>{each_tab.label}</Text></Pressable> })}
+    </View>
+  </View>
+}
+
+export function MiniPlayer({ onOpen }: { onOpen: () => void }) {
+  const { status, player, send } = useStore()
+  const { position, duration } = usePosition()
   const track = status?.playlist_loop?.find(each_track => String(each_track['playlist index']) === String(status?.playlist_cur_index)) || status?.playlist_loop?.[0]
-  if (!track) return <Pressable onPress={() => router.push('/now')} style={styles.mini}><Text style={styles.miniSub}>Nothing playing</Text></Pressable>
-  return <Pressable onPress={() => router.push('/now')} style={styles.mini}>
-    <Cover track={track} size={36} radius={8} />
+  if (!track) return null
+  return <Pressable onPress={onOpen} style={styles.mini}>
+    <Cover track={track} size={44} />
     <View style={{ flex: 1, minWidth: 0 }}><Text style={styles.miniTitle} numberOfLines={1}>{track.title}</Text><Text style={styles.miniSub} numberOfLines={1}>{[track.artist, player?.name].filter(Boolean).join(' · ')}</Text></View>
-    <Press label={status?.mode === 'play' ? 'Pause' : 'Play'} onPress={() => send(['pause'])} style={{ padding: 6 }}><Icon name={status?.mode === 'play' ? 'pause' : 'play'} size={22} /></Press>
-    <Press label="Next" onPress={() => send(['playlist', 'index', '+1'])} style={{ padding: 6 }}><Icon name="play-forward" size={22} /></Press>
+    <Press label={status?.mode === 'play' ? 'Pause' : 'Play'} onPress={() => send(['pause'])} style={styles.miniPlay}><Icon name={status?.mode === 'play' ? 'pause' : 'play'} size={20} color={colours.onAccent} /></Press>
+    <Press label="Next" onPress={() => send(['playlist', 'index', '+1'])} style={{ padding: 6 }}><Icon name="play-skip-forward" size={20} /></Press>
+    <View style={[styles.miniProgress, { width: `${duration ? (position / duration) * 100 : 0}%` }]} />
   </Pressable>
 }
 
@@ -35,7 +57,7 @@ export function PillBar() {
   }, [pill, hidePill])
   if (!pill) return null
   const ring = 2 * Math.PI * 8
-  return <View pointerEvents="box-none" style={[styles.pillWrap, { bottom: insets.bottom + 120 }]}><View style={styles.pill}>
+  return <View pointerEvents="box-none" style={[styles.pillWrap, { bottom: insets.bottom + 140 }]}><View style={styles.pill}>
     <Text style={{ color: colours.fg, fontSize: 14 }}>{pill.text}</Text>
     {pill.undo && <Press onPress={() => { pill.undo!(); hidePill() }}><Text style={{ color: colours.accent, fontWeight: '700', fontSize: 14 }}>Undo</Text></Press>}
     <Svg width={20} height={20}><Circle cx={10} cy={10} r={8} stroke={colours.track} strokeWidth={3} fill="none" /><Circle cx={10} cy={10} r={8} stroke={colours.accent} strokeWidth={3} fill="none" strokeDasharray={`${ring * left} ${ring}`} transform="rotate(-90 10 10)" /></Svg>
@@ -65,7 +87,13 @@ export function PlayersSheet() {
 }
 
 const styles = StyleSheet.create({
-  mini: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 8, paddingRight: 8 },
+  tabs: { backgroundColor: colours.bar, borderTopWidth: 1, borderTopColor: colours.barLine, flexDirection: 'row', justifyContent: 'space-around', paddingTop: 7, paddingHorizontal: 6 },
+  tab: { flex: 1, maxWidth: 76, height: 50, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: 1.5, borderColor: 'transparent' },
+  tabOn: { backgroundColor: 'rgba(92,207,255,0.1)', borderColor: colours.accent },
+  tabText: { color: colours.fgQuiet, fontSize: 10, fontWeight: '500' },
+  mini: { marginHorizontal: 8, marginBottom: 8, height: 60, borderRadius: 12, backgroundColor: colours.mini, borderWidth: 1, borderColor: colours.line, flexDirection: 'row', alignItems: 'center', gap: 11, paddingLeft: 8, paddingRight: 10, overflow: 'hidden' },
+  miniPlay: { width: 40, height: 40, borderRadius: 20, backgroundColor: colours.accent, alignItems: 'center', justifyContent: 'center' },
+  miniProgress: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: colours.accent },
   miniTitle: { color: colours.fg, fontWeight: '600', fontSize: 14.5 }, miniSub: { color: colours.fgQuiet, fontSize: 12.5, marginTop: 1 },
   pillWrap: { position: 'absolute', left: 0, right: 0, bottom: 150, alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: '#232833', borderWidth: 1, borderColor: colours.line, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 12 },

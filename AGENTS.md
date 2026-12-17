@@ -17,7 +17,9 @@ Check the `expo` major in `package.json`, then read https://docs.expo.dev/versio
 
 ## Layout
 
-- Native first: Expo Router native stack + `NativeTabs` (real UITabBarController; mini player in its bottom accessory, iOS 26+), native large-title headers and search bars, Now playing as a native modal card, Play on as a native form sheet. Only draw something in JS when iOS has no native equivalent (the Undo pill, VU meters).
+- Native navigation (Expo Router native stacks, large titles, native search bars, edge swipe back, Play on as a native form sheet), but our own solid bottom bar (Now playing, Albums, Artists, Search, More; blue-edged active tile, mini player above): Mat rejected the iOS 26 glass tab bar.
+- Search on a page has a This view / Everything switch; Everything shows grouped Artists, Albums, Songs.
+- More holds New music, Playlists, Folders, Favourites, Radio, Apps (one generic Lyrion menu browser), Settings.
 - `src/app/`: routes. `(tabs)/<tab>/` each a stack; album/artist pages are pushed inside the tab they were opened from.
 - `src/lyrion.ts`: JSON-RPC client (`/jsonrpc.js`, `slim.request`), cover URLs, formatting.
 - `src/store.tsx`: server, chosen player, status polling (1 s on Now playing, 4 s elsewhere), pill.

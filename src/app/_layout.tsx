@@ -1,4 +1,4 @@
-// Root: native stack. Tabs underneath; Now playing as a native card you swipe down; Play on as a native sheet
+// Root: native stack. Tabs underneath; Play on as a native sheet
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
@@ -15,7 +15,6 @@ function Routes() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colours.bg } }}>
       <Stack.Protected guard={!!server_url}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="now" options={{ presentation: 'modal' }} />
         <Stack.Screen name="players" options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true, sheetCornerRadius: 24, contentStyle: { backgroundColor: colours.sheet } }} />
       </Stack.Protected>
       <Stack.Protected guard={!server_url}>

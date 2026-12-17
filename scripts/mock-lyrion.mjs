@@ -18,6 +18,12 @@ function runCommand(player_id, command) {
   if (verb === 'albums') { let list = filtered(albums); if (value('artist_id')) list = list.filter(album => album.artist_id === Number(value('artist_id'))); if (value('sort') === 'random') list = list.slice().sort(() => Math.random() - 0.5); return { count: list.length, albums_loop: list.slice(Number(args[0]), Number(args[0]) + Number(args[1])) } }
   if (verb === 'artists') { const list = filtered(artist_names.map((artist, index) => ({ id: index + 1, artist }))); return { count: list.length, artists_loop: list } }
   if (verb === 'titles') { if (value('album_id')) return { titles_loop: tracksFor(albums[Number(value('album_id')) - 1]) }; return { titles_loop: filtered(albums.flatMap(tracksFor)).slice(0, 30) } }
+  if (verb === 'playlists' && args[0] === 'tracks') return { playlisttracks_loop: tracksFor(albums[1]).concat(tracksFor(albums[4])) }
+  if (verb === 'playlists') return { playlists_loop: [{ id: 1, playlist: 'Sunday morning' }, { id: 2, playlist: 'Dinner' }] }
+  if (verb === 'musicfolder') return value('folder_id') ? { folder_loop: tracksFor(albums[Number(value('folder_id')) % albums.length]).map(track => ({ id: track.id, filename: track.title, type: 'track', duration: track.duration, artwork_track_id: track.artwork_track_id })) } : { folder_loop: artist_names.map((artist, index) => ({ id: index + 1, filename: artist, type: 'folder' })) }
+  if (verb === 'radios') return { radioss_loop: [{ cmd: 'search', name: 'Search radio' }, { cmd: 'local', name: 'Local radio' }] }
+  if (verb === 'apps') return { appss_loop: [{ cmd: 'podcasts', name: 'Podcasts' }] }
+  if (args[0] === 'items') return { loop_loop: value('item_id') ? [{ id: value('item_id') + '.0', name: 'Harbour FM', isaudio: 1, hasitems: 0 }, { id: value('item_id') + '.1', name: 'Coast Jazz', isaudio: 1, hasitems: 0 }] : [{ id: '0', name: 'Morning stations', isaudio: 0, hasitems: 1 }, { id: '1', name: 'Night Ferry', isaudio: 1, hasitems: 0 }] }
   if (!player_state) return {}
   // Keep track time moving and step to the next track at the end
   const current = () => player_state.queue[player_state.index]

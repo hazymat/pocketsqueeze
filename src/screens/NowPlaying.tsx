@@ -8,12 +8,11 @@ import { colours, mono } from '../theme'
 import { formatTime, qualityText, Track } from '../lyrion'
 import { useStore, usePosition } from '../store'
 import { Cover, Empty, Icon, Press, RoundButton, Slider } from '../components/ui'
-import { PillBar } from '../components/chrome'
 import { VuMeters } from '../components/VuMeters'
 
 const currentTrack = (status: any): Track | undefined => status?.playlist_loop?.find((each_track: Track) => String(each_track['playlist index']) === String(status.playlist_cur_index)) || status?.playlist_loop?.[0]
 
-// Shown as a native card over the app (swipe down to close). Nothing here scrolls except the lists
+// Fills the screen and never scrolls (only the Up next and Album lists do)
 export function NowPlaying() {
   const { status, setFastPolling, player, offline } = useStore()
   const router = useRouter()
@@ -21,8 +20,8 @@ export function NowPlaying() {
   const [view, setView] = useState<'cover' | 'queue'>('cover')
   useEffect(() => { setFastPolling(true); return () => setFastPolling(false) }, [setFastPolling])
   const track = currentTrack(status)
-  const openAlbum = (album: { id: number; album: string; artist?: string; artwork_track_id?: string }) => { router.back(); router.push({ pathname: '/albums/album/[id]' as any, params: { id: String(album.id), album: album.album, artist: album.artist || '', art: album.artwork_track_id || '' } }) }
-  return <View style={{ flex: 1, paddingBottom: insets.bottom }}>
+  const openAlbum = (album: { id: number; album: string; artist?: string; artwork_track_id?: string }) => { router.navigate({ pathname: '/albums/album/[id]' as any, params: { id: String(album.id), album: album.album, artist: album.artist || '', art: album.artwork_track_id || '' } }) }
+  return <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: 8 }}>
     <LinearGradient colors={['#3a2530', '#1a1820', colours.bg]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
     <View style={styles.top}>
       <Press label="Play on" onPress={() => router.push('/players')} style={styles.chip}>
@@ -33,7 +32,6 @@ export function NowPlaying() {
       <RoundButton icon="list" label="Show Up next" active={view === 'queue'} onPress={() => setView(view === 'queue' ? 'cover' : 'queue')} />
     </View>
     {view === 'cover' ? <CoverView track={track} onCover={() => setView('queue')} /> : <QueueView track={track} onOpenAlbum={openAlbum} />}
-    <PillBar />
   </View>
 }
 
@@ -116,7 +114,7 @@ function QueueView({ track, onOpenAlbum }: { track?: Track; onOpenAlbum: (album:
 }
 
 const styles = StyleSheet.create({
-  top: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 10 },
+  top: { height: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingLeft: 10, paddingRight: 12, borderRadius: 17, backgroundColor: colours.panelStrong, maxWidth: 240 },
   chipText: { color: colours.fg, fontWeight: '600', fontSize: 13, letterSpacing: 0.5 },
   title: { color: colours.fg, fontSize: 22, fontWeight: '700', marginTop: 8, letterSpacing: -0.2 },

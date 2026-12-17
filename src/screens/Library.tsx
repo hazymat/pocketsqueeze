@@ -32,8 +32,8 @@ export function AlbumGrid({ albums, onOpen, onEnd, header, empty }: { albums: Al
 const isNoAlbum = (album: Album) => album.album === 'No Album' && !album.artwork_track_id
 
 // Which tab we're in, so pushed pages stay in that tab's own stack
-function useTab() { const segments = useSegments() as string[]; return (segments[1] || 'albums') as 'albums' | 'artists' | 'search' }
-function useOpen() {
+function useTab() { const segments = useSegments() as string[]; const tab = segments[1]; return (['albums', 'artists', 'search', 'more'].includes(tab) ? tab : 'albums') as 'albums' | 'artists' | 'search' | 'more' }
+export function useOpen() {
   const router = useRouter(), tab = useTab()
   return {
     album: (album: Album) => router.push({ pathname: `/${tab}/album/[id]` as any, params: { id: String(album.id), album: album.album, artist: album.artist || '', art: album.artwork_track_id || '', year: album.year ? String(album.year) : '' } }),
@@ -54,6 +54,7 @@ export function Albums(_props: { base: string }) {
   const open = useOpen()
   const [sort, setSort] = useState<'album' | 'random'>('album')
   const [search, setSearch] = useState('')
+  const { scope, setScope } = useScope()
   const [albums, setAlbums] = useState<Album[]>([])
   const [total, setTotal] = useState<number>()
   const loading = useRef(false), request_number = useRef(0)
@@ -69,14 +70,15 @@ export function Albums(_props: { base: string }) {
       setTotal(Math.max(0, (reply.count || 0) - hidden)); setAlbums(reset ? real_albums : albums.concat(real_albums))
     } catch {} finally { if (this_request === request_number.current) loading.current = false }
   }, [lyrion, sort, search, albums, total])
-  useEffect(() => { const timer = setTimeout(() => load(true), search ? 300 : 0); return () => clearTimeout(timer) }, [lyrion, sort, search])
+  const searching_everything = !!search.trim() && scope === 'everything'
+  useEffect(() => { if (searching_everything) return; const timer = setTimeout(() => load(true), search ? 300 : 0); return () => clearTimeout(timer) }, [lyrion, sort, search, searching_everything])
   return <>
-    {listHeader('Albums', { label: 'Search albums', onChange: setSearch })}
-    <AlbumGrid albums={albums} onOpen={open.album} onEnd={() => load(false)} empty={total === 0 ? (search ? 'No albums match.' : 'No albums yet.') : offline ? offline : undefined} header={<View style={headStyles.tools}>
+    {listHeader('Albums', { label: 'Search', onChange: setSearch })}
+    {searching_everything ? <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}><ScopeRow scope={scope} setScope={setScope} label="Albums" /><SearchResults term={search} /></ScrollView> : <AlbumGrid albums={albums} onOpen={open.album} onEnd={() => load(false)} empty={total === 0 ? (search ? 'No albums match.' : 'No albums yet.') : offline ? offline : undefined} header={search.trim() ? <ScopeRow scope={scope} setScope={setScope} label="Albums" /> : <View style={headStyles.tools}>
       <Press onPress={() => setSort('album')} style={[headStyles.pill, sort === 'album' && headStyles.pillOn]}><Text style={headStyles.pillText}>Title</Text></Press>
       <Press onPress={() => sort === 'random' ? load(true) : setSort('random')} style={[headStyles.pill, sort === 'random' && headStyles.pillOn]}><Icon name="shuffle" size={15} color={sort === 'random' ? colours.accent : colours.fg} /><Text style={headStyles.pillText}>Random</Text></Press>
       {total != null && <Text style={headStyles.count}>{total.toLocaleString()} albums</Text>}
-    </View>} />
+    </View>} />}
   </>
 }
 
@@ -123,13 +125,14 @@ export function Artists(_props: { base: string }) {
   const { lyrion, offline } = useStore()
   const open = useOpen()
   const [search, setSearch] = useState('')
+  const { scope, setScope } = useScope()
   const [artists, setArtists] = useState<Artist[]>()
   useEffect(() => { const timer = setTimeout(() => lyrion?.artists(0, 5000, search.trim() ? ['search:' + search.trim()] : []).then(reply => setArtists(reply.artists_loop || [])).catch(() => setArtists([])), search ? 300 : 0); return () => clearTimeout(timer) }, [lyrion, search])
   return <>
-    {listHeader('Artists', { label: 'Search artists', onChange: setSearch })}
-    <FlatList data={artists || []} keyExtractor={artist => String(artist.id)} contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}
+    {listHeader('Artists', { label: 'Search', onChange: setSearch })}
+    {!!search.trim() && scope === 'everything' ? <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}><ScopeRow scope={scope} setScope={setScope} label="Artists" /><SearchResults term={search} /></ScrollView> : <FlatList data={artists || []} ListHeaderComponent={search.trim() ? <ScopeRow scope={scope} setScope={setScope} label="Artists" /> : undefined} keyExtractor={artist => String(artist.id)} contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}
       ListEmptyComponent={artists ? <Empty text={offline || (search ? 'No artists match.' : 'No artists yet.')} /> : <Busy />}
-      renderItem={({ item }) => <Press onPress={() => open.artist(item)} style={styles.artistRow}><View style={styles.artistIcon}><Icon name="person" size={18} color={colours.fgQuiet} /></View><Text style={styles.trackTitle} numberOfLines={1}>{item.artist}</Text></Press>} />
+      renderItem={({ item }) => <Press onPress={() => open.artist(item)} style={styles.artistRow}><View style={styles.artistIcon}><Icon name="person" size={18} color={colours.fgQuiet} /></View><Text style={styles.trackTitle} numberOfLines={1}>{item.artist}</Text></Press>} />}
   </>
 }
 
@@ -146,10 +149,10 @@ export function ArtistScreen() {
   </>
 }
 
-export function Search(_props: { base: string }) {
+// Search everything: artists, albums and songs, grouped
+export function SearchResults({ term }: { term: string }) {
   const { lyrion, player_id, send, showPill } = useStore()
   const open = useOpen()
-  const [term, setTerm] = useState('')
   const [results, setResults] = useState<{ artists: Artist[]; albums: Album[]; tracks: Track[] }>()
   useEffect(() => {
     if (!lyrion || term.trim().length < 2) { setResults(undefined); return }
@@ -161,17 +164,33 @@ export function Search(_props: { base: string }) {
     return () => clearTimeout(timer)
   }, [lyrion, term])
   const playTrack = async (track: Track) => { await lyrion?.command(player_id, ['playlistcontrol', 'cmd:insert', 'track_id:' + track.id]); await send(['playlist', 'index', '+1']); showPill('Playing ' + track.title) }
+  if (!results) return term.trim().length >= 2 ? <Busy /> : null
+  return <View>
+    {!results.artists.length && !results.albums.length && !results.tracks.length && <Empty text="Nothing found." />}
+    {!!results.artists.length && <Text style={styles.section}>Artists</Text>}
+    {results.artists.map(artist => <Press key={'artist' + artist.id} onPress={() => open.artist(artist)} style={styles.artistRow}><View style={styles.artistIcon}><Icon name="person" size={18} color={colours.fgQuiet} /></View><Text style={styles.trackTitle} numberOfLines={1}>{artist.artist}</Text></Press>)}
+    {!!results.albums.length && <Text style={styles.section}>Albums</Text>}
+    {results.albums.map(album => <Press key={'album' + album.id} onPress={() => open.album(album)} style={styles.artistRow}><Cover track={album} size={46} /><View style={{ flex: 1, minWidth: 0 }}><Text style={styles.trackTitle} numberOfLines={1}>{album.album}</Text><Text style={styles.cardSub} numberOfLines={1}>{album.artist}</Text></View></Press>)}
+    {!!results.tracks.length && <Text style={styles.section}>Songs</Text>}
+    {results.tracks.map(track => <Press key={'track' + track.id} onPress={() => playTrack(track)} style={styles.artistRow}><Cover track={track} size={46} /><View style={{ flex: 1, minWidth: 0 }}><Text style={styles.trackTitle} numberOfLines={1}>{track.title}</Text><Text style={styles.cardSub} numberOfLines={1}>{[track.artist, track.album].filter(Boolean).join(' · ')}</Text></View><Text style={styles.trackNumber}>{formatTime(track.duration)}</Text></Press>)}
+  </View>
+}
+
+// While searching a page: search just this page, or everything. The choice is remembered
+let remembered_scope: 'view' | 'everything' = 'view'
+export function useScope() {
+  const [scope, setScopeState] = useState(remembered_scope)
+  return { scope, setScope: (picked: 'view' | 'everything') => { remembered_scope = picked; setScopeState(picked) } }
+}
+export function ScopeRow({ scope, setScope, label }: { scope: 'view' | 'everything'; setScope: (picked: 'view' | 'everything') => void; label: string }) {
+  return <View style={styles.seg}>{(['view', 'everything'] as const).map(each_scope => <Press key={each_scope} onPress={() => setScope(each_scope)} style={[styles.segItem, scope === each_scope && styles.segOn]}><Text style={[styles.segText, scope === each_scope && { color: colours.accent }]}>{each_scope === 'view' ? label : 'Everything'}</Text></Press>)}</View>
+}
+
+export function Search(_props: { base: string }) {
+  const [term, setTerm] = useState('')
   return <>
     {listHeader('Search', { label: 'Artists, albums, songs', onChange: setTerm })}
-    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}>
-      {results && !results.artists.length && !results.albums.length && !results.tracks.length && <Empty text="Nothing found." />}
-      {!!results?.artists.length && <Text style={styles.section}>Artists</Text>}
-      {results?.artists.map(artist => <Press key={'artist' + artist.id} onPress={() => open.artist(artist)} style={styles.artistRow}><View style={styles.artistIcon}><Icon name="person" size={18} color={colours.fgQuiet} /></View><Text style={styles.trackTitle} numberOfLines={1}>{artist.artist}</Text></Press>)}
-      {!!results?.albums.length && <Text style={styles.section}>Albums</Text>}
-      {results?.albums.map(album => <Press key={'album' + album.id} onPress={() => open.album(album)} style={styles.artistRow}><Cover track={album} size={46} /><View style={{ flex: 1, minWidth: 0 }}><Text style={styles.trackTitle} numberOfLines={1}>{album.album}</Text><Text style={styles.cardSub} numberOfLines={1}>{album.artist}</Text></View></Press>)}
-      {!!results?.tracks.length && <Text style={styles.section}>Songs</Text>}
-      {results?.tracks.map(track => <Press key={'track' + track.id} onPress={() => playTrack(track)} style={styles.artistRow}><Cover track={track} size={46} /><View style={{ flex: 1, minWidth: 0 }}><Text style={styles.trackTitle} numberOfLines={1}>{track.title}</Text><Text style={styles.cardSub} numberOfLines={1}>{[track.artist, track.album].filter(Boolean).join(' · ')}</Text></View><Text style={styles.trackNumber}>{formatTime(track.duration)}</Text></Press>)}
-    </ScrollView>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingBottom: 20 }}><SearchResults term={term} /></ScrollView>
   </>
 }
 
@@ -185,5 +204,7 @@ const styles = StyleSheet.create({
   trackNumber: { color: colours.fgQuiet, fontSize: 13, fontVariant: ['tabular-nums'], minWidth: 22, textAlign: 'right' }, trackTitle: { color: colours.fg, fontSize: 15.5, fontWeight: '500' },
   artistRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 18 },
   artistIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colours.panelStrong, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', marginHorizontal: 16, marginTop: 8, marginBottom: 6, padding: 3, borderRadius: 11, backgroundColor: colours.panel, borderWidth: 1, borderColor: colours.line },
+  segItem: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, segOn: { backgroundColor: colours.accentSoft }, segText: { color: colours.fgQuiet, fontSize: 13.5, fontWeight: '500' },
   section: { color: colours.fgQuiet, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 4 },
 })
