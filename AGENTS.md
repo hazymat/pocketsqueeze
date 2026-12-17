@@ -17,12 +17,13 @@ Check the `expo` major in `package.json`, then read https://docs.expo.dev/versio
 
 ## Layout
 
-- `App.tsx`: tabs with a small back stack each, mini player, Play on sheet, Undo pill.
+- Native first: Expo Router native stack + `NativeTabs` (real UITabBarController; mini player in its bottom accessory, iOS 26+), native large-title headers and search bars, Now playing as a native modal card, Play on as a native form sheet. Only draw something in JS when iOS has no native equivalent (the Undo pill, VU meters).
+- `src/app/`: routes. `(tabs)/<tab>/` each a stack; album/artist pages are pushed inside the tab they were opened from.
 - `src/lyrion.ts`: JSON-RPC client (`/jsonrpc.js`, `slim.request`), cover URLs, formatting.
 - `src/store.tsx`: server, chosen player, status polling (1 s on Now playing, 4 s elsewhere), pill.
-- `src/screens/`, `src/components/`.
+- `src/screens/`, `src/components/`: screens and shared pieces.
 - `scripts/mock-lyrion.mjs`: pretend server (CORS on) for trying the app in a browser: `npm run mock`, then `npm run web` and connect to `localhost:9000`.
-- Navigation is our own small stack per tab on purpose (no Expo Router): one screen deep, Sift-style bar.
+- Every push to main publishes an EAS Update (`.eas/workflows/publish-update.yml`), opened in Expo Go.
 
 ## Git identity (required)
 

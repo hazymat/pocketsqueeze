@@ -45,26 +45,11 @@ export function Slider({ value, max, onChange, onDone, height = 5 }: { value: nu
   </View>
 }
 
-// Top row: the player chip (opens Play on) and optional buttons on the right
-export function TopRow({ onPlayers, right }: { onPlayers: () => void; right?: ReactNode }) {
-  const { player, offline } = useStore()
-  return <View style={styles.top}>
-    <Press onPress={onPlayers} style={styles.chip}>
-      <Icon name="hardware-chip-outline" size={16} color={offline ? colours.amber : colours.accent} />
-      <Text style={styles.chipText} numberOfLines={1}>{(player?.name || 'Choose a player').toUpperCase()}</Text>
-      <Icon name="caret-down" size={11} color={colours.fgQuiet} />
-    </Press>
-    <View style={{ flexDirection: 'row', gap: 8 }}>{right}</View>
-  </View>
-}
 export const RoundButton = ({ icon, onPress, active, label }: { icon: IconName; onPress: () => any; active?: boolean; label: string }) => <Press label={label} onPress={onPress} style={[styles.round, active && { backgroundColor: colours.accentSoft }]}><Icon name={icon} size={19} color={active ? colours.accent : colours.fg} /></Press>
 
 export const Busy = () => <View style={{ padding: 40 }}><ActivityIndicator color={colours.accent} /></View>
 export const Empty = ({ text }: { text: string }) => <Text style={{ color: colours.fgQuiet, textAlign: 'center', padding: 40, fontSize: 15 }}>{text}</Text>
 
 const styles = StyleSheet.create({
-  top: { height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingLeft: 10, paddingRight: 12, borderRadius: 10, backgroundColor: colours.panelStrong, borderWidth: 1, borderColor: colours.line, maxWidth: 240 },
-  chipText: { color: colours.fg, fontWeight: '600', fontSize: 13, letterSpacing: 0.5 },
   round: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.panel },
 })

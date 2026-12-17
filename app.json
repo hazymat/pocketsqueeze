@@ -2,7 +2,7 @@
   "expo": {
     "name": "PocketSqueeze",
     "slug": "pocketsqueeze",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -44,6 +44,10 @@
       "eas": {
         "projectId": "9519a339-aa6b-4d35-8fe9-520bc0cb9281"
       }
-    }
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "pocketsqueeze"
   }
 }

@@ -1,53 +1,70 @@
-// Now playing: big cover, quality line, VU meters, seek, transport, volume. The list button flips to Up next / Album
+// Now playing: cover, quality line, VU meters, seek, transport, volume. The list button (or the cover) flips to Up next / Album
 import { useEffect, useState } from 'react'
-import { FlatList, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { FlatList, StyleSheet, Text, View } from 'react-native'
+import { useRouter } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient'
 import { colours, mono } from '../theme'
 import { formatTime, qualityText, Track } from '../lyrion'
 import { useStore, usePosition } from '../store'
-import { Cover, Empty, Icon, Press, RoundButton, Slider, TopRow } from '../components/ui'
+import { Cover, Empty, Icon, Press, RoundButton, Slider } from '../components/ui'
+import { PillBar } from '../components/chrome'
 import { VuMeters } from '../components/VuMeters'
 
 const currentTrack = (status: any): Track | undefined => status?.playlist_loop?.find((each_track: Track) => String(each_track['playlist index']) === String(status.playlist_cur_index)) || status?.playlist_loop?.[0]
 
-export function NowPlaying({ onPlayers, onOpenAlbum }: { onPlayers: () => void; onOpenAlbum: (album: { id: number; album: string; artist?: string; artwork_track_id?: string }) => void }) {
-  const { status, setFastPolling } = useStore()
+// Shown as a native card over the app (swipe down to close). Nothing here scrolls except the lists
+export function NowPlaying() {
+  const { status, setFastPolling, player, offline } = useStore()
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
   const [view, setView] = useState<'cover' | 'queue'>('cover')
   useEffect(() => { setFastPolling(true); return () => setFastPolling(false) }, [setFastPolling])
   const track = currentTrack(status)
-  return <View style={{ flex: 1 }}>
+  const openAlbum = (album: { id: number; album: string; artist?: string; artwork_track_id?: string }) => { router.back(); router.push({ pathname: '/albums/album/[id]' as any, params: { id: String(album.id), album: album.album, artist: album.artist || '', art: album.artwork_track_id || '' } }) }
+  return <View style={{ flex: 1, paddingBottom: insets.bottom }}>
     <LinearGradient colors={['#3a2530', '#1a1820', colours.bg]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-    <TopRow onPlayers={onPlayers} right={<RoundButton icon="list" label="Show Up next" active={view === 'queue'} onPress={() => setView(view === 'queue' ? 'cover' : 'queue')} />} />
-    {view === 'cover' ? <CoverView track={track} onCover={() => setView('queue')} /> : <QueueView track={track} onOpenAlbum={onOpenAlbum} />}
+    <View style={styles.top}>
+      <Press label="Play on" onPress={() => router.push('/players')} style={styles.chip}>
+        <Icon name="hardware-chip-outline" size={16} color={offline ? colours.amber : colours.accent} />
+        <Text style={styles.chipText} numberOfLines={1}>{(player?.name || 'Choose a player').toUpperCase()}</Text>
+        <Icon name="chevron-down" size={13} color={colours.fgQuiet} />
+      </Press>
+      <RoundButton icon="list" label="Show Up next" active={view === 'queue'} onPress={() => setView(view === 'queue' ? 'cover' : 'queue')} />
+    </View>
+    {view === 'cover' ? <CoverView track={track} onCover={() => setView('queue')} /> : <QueueView track={track} onOpenAlbum={openAlbum} />}
+    <PillBar />
   </View>
 }
 
 function CoverView({ track, onCover }: { track?: Track; onCover: () => void }) {
   const { status, player, send, lyrion, player_id } = useStore()
   const { position, duration } = usePosition()
-  const { width, height } = useWindowDimensions()
+  const [cover_area, setCoverArea] = useState({ width: 0, height: 0 })
   const [seeking, setSeeking] = useState<number>()
   const [set_volume, setSetVolume] = useState<number>()
   if (!track) return <Empty text={player?.power === 0 ? 'This player is off. Tap its name to switch it on or pick another.' : 'Nothing playing. Pick an album to start.'} />
-  const cover_size = Math.min(width - 48, height * 0.36, 420)
+  // The cover takes whatever height is left once everything else is laid out
+  const cover_size = Math.max(0, Math.min(cover_area.width, cover_area.height, 420))
   const quality = qualityText(track), playing = status?.mode === 'play'
-  return <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
-    {/* Tapping the cover flips to Up next, as the list button does */}
-    <Press label="Up next" onPress={onCover} style={{ alignSelf: 'center', marginTop: 4 }}><Cover track={track} size={cover_size} radius={10} /></Press>
-    <Text style={styles.title} numberOfLines={2}>{track.title}</Text>
-    {!!track.artist && <Text style={styles.artist} numberOfLines={1}>{track.artist}</Text>}
-    {!!track.album && <Text style={styles.album} numberOfLines={1}>{track.album}</Text>}
-    {!!quality && <Text style={styles.readout}>{[quality, player?.name?.toUpperCase()].filter(Boolean).join(' → ')}</Text>}
+  return <View style={{ flex: 1, paddingHorizontal: 24 }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} onLayout={event => setCoverArea({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height - 8 })}>
+      {/* Tapping the cover flips to Up next, as the list button does */}
+      {cover_size > 0 && <Press label="Up next" onPress={onCover}><Cover track={track} size={cover_size} radius={10} /></Press>}
+    </View>
+    <Text style={styles.title} numberOfLines={1}>{track.title}</Text>
+    <Text style={styles.artist} numberOfLines={1}>{[track.artist, track.album].filter(Boolean).join(' · ')}</Text>
+    {!!quality && <Text style={styles.readout} numberOfLines={1}>{[quality, player?.name?.toUpperCase()].filter(Boolean).join(' → ')}</Text>}
     <View style={{ marginTop: 10 }}><VuMeters playing={playing} /></View>
-    <View style={{ marginTop: 8 }}><Slider value={seeking ?? position} max={duration || 1} onChange={setSeeking} onDone={async picked => { setSeeking(picked); await send(['time', Math.round(picked)]); setSeeking(undefined) }} /></View>
-    <View style={styles.times}><Text style={styles.time}>{formatTime(seeking ?? position)}</Text><Text style={styles.time}>{duration ? formatTime(duration) : ''}</Text></View>
+    <View style={{ marginTop: 6 }}><Slider value={seeking ?? position} max={duration || 1} onChange={setSeeking} onDone={async picked => { setSeeking(picked); await send(['time', Math.round(picked)]); setSeeking(undefined) }} /></View>
+    <View style={styles.times}><Text style={styles.time}>{formatTime(seeking ?? position)}</Text><Text style={styles.time}>{duration ? '-' + formatTime(duration - (seeking ?? position)) : ''}</Text></View>
     <View style={styles.transport}>
-      <Press onPress={() => send(['playlist', 'index', '-1'])}><Icon name="play-skip-back" size={30} /></Press>
-      <Press onPress={() => send(['pause'])} style={styles.play}><Icon name={playing ? 'pause' : 'play'} size={30} color={colours.onAccent} /></Press>
-      <Press onPress={() => send(['playlist', 'index', '+1'])}><Icon name="play-skip-forward" size={30} /></Press>
+      <Press label="Previous" onPress={() => send(['playlist', 'index', '-1'])}><Icon name="play-back" size={34} /></Press>
+      <Press label={playing ? 'Pause' : 'Play'} onPress={() => send(['pause'])} style={styles.play}><Icon name={playing ? 'pause' : 'play'} size={30} color={colours.onAccent} /></Press>
+      <Press label="Next" onPress={() => send(['playlist', 'index', '+1'])}><Icon name="play-forward" size={34} /></Press>
     </View>
     <View style={styles.volume}><Icon name="volume-low" size={18} color={colours.fgQuiet} /><View style={{ flex: 1 }}><Slider height={4} value={set_volume ?? Math.abs(status?.['mixer volume'] ?? 0)} max={100} onChange={picked => setSetVolume(Math.round(picked))} onDone={async picked => { setSetVolume(Math.round(picked)); await lyrion?.command(player_id, ['mixer', 'volume', Math.round(picked)]); setTimeout(() => setSetVolume(undefined), 1500) }} /></View><Icon name="volume-high" size={18} color={colours.fgQuiet} /></View>
-  </ScrollView>
+  </View>
 }
 
 function QueueView({ track, onOpenAlbum }: { track?: Track; onOpenAlbum: (album: any) => void }) {
@@ -99,11 +116,14 @@ function QueueView({ track, onOpenAlbum }: { track?: Track; onOpenAlbum: (album:
 }
 
 const styles = StyleSheet.create({
-  title: { color: colours.fg, fontSize: 24, fontWeight: '700', marginTop: 16, letterSpacing: -0.2 },
-  artist: { color: '#d5d9e1', fontSize: 17, marginTop: 3 }, album: { color: colours.fgQuiet, fontSize: 15, marginTop: 2 },
+  top: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 10 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 34, paddingLeft: 10, paddingRight: 12, borderRadius: 17, backgroundColor: colours.panelStrong, maxWidth: 240 },
+  chipText: { color: colours.fg, fontWeight: '600', fontSize: 13, letterSpacing: 0.5 },
+  title: { color: colours.fg, fontSize: 22, fontWeight: '700', marginTop: 8, letterSpacing: -0.2 },
+  artist: { color: '#d5d9e1', fontSize: 16, marginTop: 2 },
   readout: { fontFamily: mono, fontWeight: '600', fontSize: 12.5, color: colours.readout, textShadowColor: 'rgba(94,231,255,0.45)', textShadowRadius: 8, marginTop: 9 },
   times: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 }, time: { color: colours.fgQuiet, fontSize: 12, fontVariant: ['tabular-nums'] },
-  transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 42, marginTop: 4 },
+  transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 46, marginTop: 2 },
   play: { width: 64, height: 64, borderRadius: 32, backgroundColor: colours.accent, alignItems: 'center', justifyContent: 'center', shadowColor: colours.accent, shadowOpacity: 0.5, shadowRadius: 14 },
   volume: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 },
   seg: { flexDirection: 'row', marginHorizontal: 16, marginTop: 6, padding: 3, borderRadius: 11, backgroundColor: colours.panel, borderWidth: 1, borderColor: colours.line },

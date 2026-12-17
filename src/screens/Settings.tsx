@@ -6,8 +6,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleShe
 import { colours } from '../theme'
 import { normaliseServer } from '../lyrion'
 import { useStore } from '../store'
-import { Icon, Press, TopRow } from '../components/ui'
-import { headStyles } from './Library'
+import { Stack } from 'expo-router'
+import { Icon, Press } from '../components/ui'
+import { PlayerButton } from './Library'
 
 export function ServerForm({ onDone }: { onDone?: () => void }) {
   const { connect, server_url } = useStore()
@@ -52,13 +53,12 @@ function Panel({ id, title, status, children }: { id: string; title: string; sta
   </View>
 }
 
-export function More({ onPlayers }: { onPlayers: () => void }) {
+export function More() {
   const { server_url, offline, forgetServer, players } = useStore()
   const version = Constants.expoConfig?.version || ''
-  return <View style={{ flex: 1 }}>
-    <TopRow onPlayers={onPlayers} />
-    <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
-      <View style={[headStyles.head, { paddingBottom: 12 }]}><Text style={headStyles.h1}>Settings</Text></View>
+  return <>
+    <Stack.Screen options={{ title: 'Settings', headerRight: () => <PlayerButton /> }} />
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingTop: 8, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
       <Panel id="server" title="Server" status={offline ? 'Can’t reach it' : `${server_url.replace(/^https?:\/\//, '')} · ${players.length} players`}>
         {!!offline && <Text style={styles.problem}>{offline}</Text>}
         <ServerForm />
@@ -68,7 +68,7 @@ export function More({ onPlayers }: { onPlayers: () => void }) {
         <Text style={styles.about}>PocketSqueeze {version}</Text>
       </Panel>
     </ScrollView>
-  </View>
+  </>
 }
 
 const styles = StyleSheet.create({
