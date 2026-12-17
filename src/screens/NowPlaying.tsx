@@ -17,12 +17,12 @@ export function NowPlaying({ onPlayers, onOpenAlbum }: { onPlayers: () => void; 
   const track = currentTrack(status)
   return <View style={{ flex: 1 }}>
     <LinearGradient colors={['#3a2530', '#1a1820', colours.bg]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-    <TopRow onPlayers={onPlayers} right={<RoundButton icon="list" label="Up next" active={view === 'queue'} onPress={() => setView(view === 'queue' ? 'cover' : 'queue')} />} />
-    {view === 'cover' ? <CoverView track={track} /> : <QueueView track={track} onOpenAlbum={onOpenAlbum} />}
+    <TopRow onPlayers={onPlayers} right={<RoundButton icon="list" label="Show Up next" active={view === 'queue'} onPress={() => setView(view === 'queue' ? 'cover' : 'queue')} />} />
+    {view === 'cover' ? <CoverView track={track} onCover={() => setView('queue')} /> : <QueueView track={track} onOpenAlbum={onOpenAlbum} />}
   </View>
 }
 
-function CoverView({ track }: { track?: Track }) {
+function CoverView({ track, onCover }: { track?: Track; onCover: () => void }) {
   const { status, player, send, lyrion, player_id } = useStore()
   const { position, duration } = usePosition()
   const { width, height } = useWindowDimensions()
@@ -32,7 +32,8 @@ function CoverView({ track }: { track?: Track }) {
   const cover_size = Math.min(width - 48, height * 0.36, 420)
   const quality = qualityText(track), playing = status?.mode === 'play'
   return <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
-    <Cover track={track} size={cover_size} radius={10} style={{ alignSelf: 'center', marginTop: 4 }} />
+    {/* Tapping the cover flips to Up next, as the list button does */}
+    <Press label="Up next" onPress={onCover} style={{ alignSelf: 'center', marginTop: 4 }}><Cover track={track} size={cover_size} radius={10} /></Press>
     <Text style={styles.title} numberOfLines={2}>{track.title}</Text>
     {!!track.artist && <Text style={styles.artist} numberOfLines={1}>{track.artist}</Text>}
     {!!track.album && <Text style={styles.album} numberOfLines={1}>{track.album}</Text>}

@@ -12,7 +12,8 @@ const pointAt = (angle: number, distance: number) => { const radians = (angle - 
 function Meter({ decibels, label }: { decibels: number; label: string }) {
   const needle_tip = pointAt(angleFor(decibels), radius + 2)
   const arcPath = (from: number, to: number, distance: number) => { const start = pointAt(angleFor(from), distance), end = pointAt(angleFor(to), distance); return `M${start.x} ${start.y} A${distance} ${distance} 0 0 1 ${end.x} ${end.y}` }
-  return <Svg viewBox="0 0 200 120" style={{ flex: 1, aspectRatio: 200 / 120 }}>
+  // Sized by its wrapper so two always share the row equally (an Svg with flex alone takes the full width on iOS)
+  return <View style={{ flex: 1, aspectRatio: 200 / 120 }}><Svg viewBox="0 0 200 120" width="100%" height="100%">
     <Defs>
       <LinearGradient id="face" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#f3e2b8" /><Stop offset="1" stopColor="#d9c08a" /></LinearGradient>
       <LinearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#fff" stopOpacity="0.22" /><Stop offset="0.5" stopColor="#fff" stopOpacity="0" /></LinearGradient>
@@ -29,7 +30,7 @@ function Meter({ decibels, label }: { decibels: number; label: string }) {
     <Line x1={pivot.x} y1={pivot.y} x2={needle_tip.x} y2={needle_tip.y} stroke="#1a1410" strokeWidth="1.6" strokeLinecap="round" />
     <Circle cx={pivot.x} cy={pivot.y} r="7" fill="#2a2620" />
     <Rect x="6" y="6" width="188" height="108" rx="5" fill="url(#glass)" />
-  </Svg>
+  </Svg></View>
 }
 
 export function VuMeters({ playing }: { playing: boolean }) {
