@@ -34,6 +34,16 @@
     "backgroundColor": "#0e1015",
     "splash": {
       "backgroundColor": "#0e1015"
+    },
+    "owner": "hazymats-team",
+    "runtimeVersion": "exposdk:58.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/9519a339-aa6b-4d35-8fe9-520bc0cb9281"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9519a339-aa6b-4d35-8fe9-520bc0cb9281"
+      }
     }
   }
 }

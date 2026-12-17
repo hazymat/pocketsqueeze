@@ -1,0 +1,10 @@
+# Every push to main publishes an update that opens in Expo Go
+name: Publish update
+on:
+  push:
+    branches: ['main']
+jobs:
+  publish_update:
+    type: update
+    params:
+      branch: main
